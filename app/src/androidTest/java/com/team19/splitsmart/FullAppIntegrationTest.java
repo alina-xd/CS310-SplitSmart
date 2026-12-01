@@ -196,7 +196,7 @@ public class FullAppIntegrationTest {
     public void expenseSplitsValidationEditingAndCascadeDeletion() throws Exception {
         Expense equal = expense("Dinner", a, 3000, SplitMethod.EQUAL, a, 0.0, b, 0.0, c, 0.0);
         equal.setCreatorId(d); // A member need not participate to record it.
-        FullAppIntegrationTest.<Void>await(cb -> expenses.createExpense(equal, cb));
+        createAsCreator(equal);
         assertEquals(1000, equal.getShare(b));
         assertEquals(DateUtil.today(), equal.getCreatedDate());
         assertEquals(Category.OTHER, equal.getCategory());
@@ -210,11 +210,11 @@ public class FullAppIntegrationTest {
         FullAppIntegrationTest.<Void>assertError("amount", cb -> expenses.createExpense(bad, cb));
         Expense exact =
                 expense("Taxi", b, 3000, SplitMethod.EXACT_AMOUNT, a, 5.0, b, 10.0, c, 15.0);
-        FullAppIntegrationTest.<Void>await(cb -> expenses.createExpense(exact, cb));
+        createAsCreator(exact);
         assertEquals(1500, exact.getShare(c));
         Expense percent =
                 expense("Tickets", c, 3000, SplitMethod.PERCENTAGE, a, 20.0, b, 30.0, c, 50.0);
-        FullAppIntegrationTest.<Void>await(cb -> expenses.createExpense(percent, cb));
+        createAsCreator(percent);
         assertEquals(600, percent.getShare(a));
         String date = equal.getCreatedDate();
         long seq = equal.getSequenceNo();
@@ -236,7 +236,7 @@ public class FullAppIntegrationTest {
     @Test
     public void settlementLifecycleAndLocksAcrossServices() throws Exception {
         Expense expense = expense("Shared lunch", b, 2200, SplitMethod.EQUAL, a, 0.0, b, 0.0);
-        FullAppIntegrationTest.<Void>await(cb -> expenses.createExpense(expense, cb));
+        createAsCreator(expense);
         assertEquals(-1100, pair(a, b));
         Settlement s = payment(a, b, b, 500);
         FullAppIntegrationTest.<Void>await(cb -> settlements.createSettlement(s, cb));
@@ -339,7 +339,7 @@ public class FullAppIntegrationTest {
         Expense nov = expense("Movie", c, 1000, SplitMethod.EQUAL, a, 0.0, b, 0.0, c, 0.0);
         nov.setCategory(Category.ENTERTAINMENT);
         nov.setNote("IMAX");
-        FullAppIntegrationTest.<Void>await(cb -> expenses.createExpense(nov, cb));
+        createAsCreator(nov);
         nov.setCreatedDate("2026-11-02");
         FullAppIntegrationTest.<Void>await(cb -> transactions.update(nov, cb));
         Settlement s = payment(b, a, b, 300);
@@ -741,6 +741,28 @@ public class FullAppIntegrationTest {
                         ((EditText) ((LinearLayout) rows.getChildAt(i)).getChildAt(1))
                                 .setText(values[i]);
                 });
+    }
+
+    /**
+     * ExpenseService only lets the signed-in user add an expense as its creator, so this signs in
+     * as the expense's creator, creates it, then signs Alice back in for the rest of the test.
+     */
+    private void createAsCreator(Expense e) throws Exception {
+        User creator = null;
+        for (User u : users) {
+            if (u.getUid().equals(e.getCreatorId())) creator = u;
+        }
+        assertNotNull("The creator must be a test user", creator);
+        String email = creator.getUscEmail();
+        auth.logout();
+        FullAppIntegrationTest.<User>await(cb -> auth.login(email, PASSWORD, cb));
+        try {
+            FullAppIntegrationTest.<Void>await(cb -> expenses.createExpense(e, cb));
+        } finally {
+            auth.logout();
+            FullAppIntegrationTest.<User>await(
+                    cb -> auth.login(users.get(0).getUscEmail(), PASSWORD, cb));
+        }
     }
 
     private Expense expense(
