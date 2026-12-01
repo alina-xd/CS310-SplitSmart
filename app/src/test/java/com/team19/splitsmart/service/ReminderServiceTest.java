@@ -24,6 +24,7 @@ public class ReminderServiceTest {
     private Group group;
     private long balance;
     private ReminderService service;
+    private int readUpdates;
 
     @Before
     public void setUp() {
@@ -111,6 +112,34 @@ public class ReminderServiceTest {
         assertEquals(3, saved.size());
     }
 
+    @Test
+    public void setRead_onlyRecipientCanChange() {
+        balance = 1500;
+        Reminder reminder = send("trip", "alice", "bob").value;
+        String id = reminder.getId();
+
+        assertField("permission", setRead(id, "alice", true));
+        assertField("permission", setRead(id, null, true));
+        assertEquals(0, readUpdates);
+        assertFalse(reminder.isRead());
+
+        assertNull(setRead(id, "bob", true).error);
+        assertEquals(1, readUpdates);
+        assertTrue(reminder.isRead());
+        assertNull(setRead(id, "bob", false).error);
+        assertEquals(2, readUpdates);
+        assertFalse(reminder.isRead());
+
+        assertTrue(setRead("missing", "bob", true).error instanceof IllegalStateException);
+        assertEquals(2, readUpdates);
+    }
+
+    private Result<Void> setRead(String id, String userId, boolean read) {
+        Result<Void> result = new Result<>();
+        service.setRead(id, userId, read, result);
+        return result;
+    }
+
     private Result<Reminder> send(String groupId, String senderId, String recipientId) {
         Result<Reminder> result = new Result<>();
         service.sendReminder(groupId, senderId, recipientId, result);
@@ -141,6 +170,21 @@ public class ReminderServiceTest {
             reminder.setId(String.valueOf(saved.size() + 1));
             saved.add(reminder);
             callback.onSuccess(reminder);
+        }
+
+        @Override
+        public void findById(String id, Callback<Reminder> callback) {
+            callback.onSuccess(saved.stream().filter(reminder -> id.equals(reminder.getId()))
+                    .findFirst().orElse(null));
+        }
+
+        @Override
+        public void setRead(String id, boolean read, Callback<Void> callback) {
+            Reminder reminder = saved.stream().filter(item -> id.equals(item.getId()))
+                    .findFirst().orElseThrow(AssertionError::new);
+            reminder.setRead(read);
+            readUpdates++;
+            callback.onSuccess(null);
         }
     }
 
