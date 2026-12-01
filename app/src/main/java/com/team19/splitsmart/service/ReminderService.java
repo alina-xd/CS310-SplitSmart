@@ -1,8 +1,10 @@
 package com.team19.splitsmart.service;
 
+import com.google.firebase.firestore.ListenerRegistration;
 import com.team19.splitsmart.data.model.Reminder;
 import com.team19.splitsmart.data.model.User;
 import com.team19.splitsmart.data.repository.GroupRepository;
+import com.team19.splitsmart.data.repository.ReminderListener;
 import com.team19.splitsmart.data.repository.ReminderRepository;
 import com.team19.splitsmart.data.repository.UserRepository;
 import com.team19.splitsmart.util.Callback;
@@ -97,6 +99,25 @@ public class ReminderService {
         reminder.setCreatedAt(clock.getAsLong());
         reminder.setRead(false);
         return reminder;
+    }
+
+    public void setRead(String reminderId, String userId, boolean read, Callback<Void> callback) {
+        reminderRepo.findById(reminderId, then(callback, reminder -> {
+            if (reminder == null) {
+                callback.onFailure(new IllegalStateException("This reminder no longer exists"));
+            } else if (userId == null || !userId.equals(reminder.getRecipientId())
+                    || (currentUserId != null && !userId.equals(currentUserId.get()))) {
+                callback.onFailure(new ValidationException("permission",
+                        "Only the person who received this reminder can change it"));
+            } else {
+                reminderRepo.setRead(reminderId, read, callback);
+            }
+        }));
+    }
+
+    /** Receives the user's reminders now and after changes, newest first. Remove in onStop. */
+    public ListenerRegistration listen(String userId, ReminderListener listener) {
+        return reminderRepo.addRecipientListener(userId, listener);
     }
 
     private static <T> Callback<T> then(Callback<?> outer, Consumer<T> success) {
