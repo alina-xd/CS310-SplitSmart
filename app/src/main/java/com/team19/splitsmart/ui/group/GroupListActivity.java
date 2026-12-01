@@ -16,6 +16,7 @@ import com.team19.splitsmart.service.GroupService;
 import com.team19.splitsmart.ui.EdgeToEdgeUtil;
 import com.team19.splitsmart.ui.Extras;
 import com.team19.splitsmart.ui.account.ProfileActivity;
+import com.team19.splitsmart.ui.reminder.RemindersActivity;
 import com.team19.splitsmart.util.Callback;
 
 import java.util.ArrayList;
@@ -45,6 +46,7 @@ public class GroupListActivity extends AppCompatActivity {
         list.setOnItemClickListener((parent, view, position, id) -> onGroupSelected(groups.get(position).getGroupId()));
         findViewById(R.id.buttonCreateGroup).setOnClickListener(v -> startActivity(new Intent(this, GroupFormActivity.class)));
         findViewById(R.id.buttonProfile).setOnClickListener(v -> startActivity(new Intent(this, ProfileActivity.class)));
+        findViewById(R.id.buttonReminders).setOnClickListener(v -> startActivity(new Intent(this, RemindersActivity.class)));
     }
 
     @Override
