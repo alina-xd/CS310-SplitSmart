@@ -1,17 +1,23 @@
 package com.team19.splitsmart.data.repository;
 
+import android.util.Log;
+
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.ListenerRegistration;
 import com.team19.splitsmart.data.model.Reminder;
 import com.team19.splitsmart.util.Callback;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /** Reads and writes reminders/{id}. Only the service layer should use this class. */
 public class ReminderRepository {
+
+    private static final String TAG = "ReminderRepository";
 
     private final FirebaseFirestore db;
 
@@ -76,6 +82,31 @@ public class ReminderRepository {
         reminders().document(id).update("read", read)
                 .addOnSuccessListener(unused -> callback.onSuccess(null))
                 .addOnFailureListener(callback::onFailure);
+    }
+
+    /**
+     * Calls the listener now and after every change. Call remove() on the result in onStop.
+     * Sorted newest first in Java, because an orderBy would need a composite index.
+     */
+    public ListenerRegistration addRecipientListener(String recipientId, ReminderListener listener) {
+        return reminders().whereEqualTo("recipientId", recipientId).addSnapshotListener((snap, error) -> {
+            if (error != null) {
+                Log.w(TAG, "Reminder listener failed", error);
+                return;
+            }
+            if (snap == null) {
+                return;
+            }
+            List<Reminder> result = new ArrayList<>();
+            for (DocumentSnapshot doc : snap.getDocuments()) {
+                Reminder reminder = toReminder(doc);
+                if (reminder != null) {
+                    result.add(reminder);
+                }
+            }
+            Collections.sort(result, (a, b) -> Long.compare(b.getCreatedAt(), a.getCreatedAt()));
+            listener.onRemindersChanged(result);
+        });
     }
 
     /** Reads a document, filling in the id from the document if the stored one is missing. */
