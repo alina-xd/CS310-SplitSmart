@@ -11,15 +11,18 @@ import com.team19.splitsmart.util.MoneyUtil;
 
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /** Validates recorded repayments and derives expense locks from transaction order. */
 public class SettlementService {
     private final TransactionRepository txRepo;
     private final BalanceService balanceService;
     private final GroupRepository groupRepo;
+    private final Supplier<String> currentUserId;
 
     public SettlementService() {
-        this(new TransactionRepository(), new BalanceService());
+        this(new TransactionRepository(), new BalanceService(), new GroupRepository(),
+                new AuthService()::getCurrentUserId);
     }
 
     public SettlementService(TransactionRepository txRepo, BalanceService balanceService) {
@@ -30,9 +33,18 @@ public class SettlementService {
             TransactionRepository txRepo,
             BalanceService balanceService,
             GroupRepository groupRepo) {
+        this(txRepo, balanceService, groupRepo, null);
+    }
+
+    public SettlementService(
+            TransactionRepository txRepo,
+            BalanceService balanceService,
+            GroupRepository groupRepo,
+            Supplier<String> currentUserId) {
         this.txRepo = txRepo;
         this.balanceService = balanceService;
         this.groupRepo = groupRepo;
+        this.currentUserId = currentUserId;
     }
 
     public void createSettlement(Settlement settlement, Callback<Void> callback) {
@@ -41,6 +53,14 @@ public class SettlementService {
                     new ValidationException(
                             "permission", "Use Edit to change an existing settlement"));
             return;
+        }
+        if (currentUserId != null) {
+            String uid = currentUserId.get();
+            if (uid == null || !uid.equals(settlement.getCreatorId())) {
+                callback.onFailure(new ValidationException(
+                        "permission", "Sign in as the person recording this payment"));
+                return;
+            }
         }
         validate(
                 settlement,

@@ -239,6 +239,7 @@ public class FullAppIntegrationTest {
         createAsCreator(expense);
         assertEquals(-1100, pair(a, b));
         Settlement s = payment(a, b, b, 500);
+        signInAs(1);
         FullAppIntegrationTest.<Void>await(cb -> settlements.createSettlement(s, cb));
         assertEquals(-600, pair(a, b));
         assertTrue(FullAppIntegrationTest.<Boolean>await(cb -> settlements.isLocked(expense, cb)));
@@ -249,8 +250,10 @@ public class FullAppIntegrationTest {
         FullAppIntegrationTest.<Void>assertError(
                 "permission", cb -> settlements.deleteSettlement(s, a, cb));
         Settlement tooMuch = payment(a, b, a, 601);
+        signInAs(0);
         FullAppIntegrationTest.<Void>assertError(
                 "amount", cb -> settlements.createSettlement(tooMuch, cb));
+        signInAs(1);
         s.setAmountCents(1000);
         FullAppIntegrationTest.<Void>await(cb -> settlements.updateSettlement(s, b, cb));
         assertEquals(-100, pair(a, b));
@@ -264,9 +267,10 @@ public class FullAppIntegrationTest {
     @Test
     public void onlySignedInGroupMembersCanCreateExpensesOrSettlements() throws Exception {
         String outsider = users.get(4).getUid();
+        Expense debt = expense("Dinner", b, 2000, SplitMethod.EQUAL, a, 0.0, b, 0.0);
+        createAsCreator(debt);
         try {
-            FullAppIntegrationTest.<User>await(
-                    cb -> auth.login(users.get(4).getUscEmail(), PASSWORD, cb));
+            signInAs(4);
 
             Expense outsiderExpense =
                     expense("Outsider expense", a, 1000, SplitMethod.EQUAL, a, 0.0, b, 0.0);
@@ -277,6 +281,11 @@ public class FullAppIntegrationTest {
             Settlement outsiderSettlement = payment(outsider, a, outsider, 100);
             FullAppIntegrationTest.<Void>assertError(
                     "member", cb -> settlements.createSettlement(outsiderSettlement, cb));
+
+            signInAs(1);
+            Settlement mismatchedCreator = payment(a, b, a, 100);
+            FullAppIntegrationTest.<Void>assertError(
+                    "permission", cb -> settlements.createSettlement(mismatchedCreator, cb));
 
             auth.logout();
             assertFalse(auth.isSignedIn());
@@ -289,10 +298,9 @@ public class FullAppIntegrationTest {
             FullAppIntegrationTest.<Void>assertError(
                     "permission", cb -> settlements.createSettlement(unsignedSettlement, cb));
         } finally {
-            auth.logout();
-            FullAppIntegrationTest.<User>await(
-                    cb -> auth.login(users.get(0).getUscEmail(), PASSWORD, cb));
+            signInAs(0);
         }
+        assertEquals(1, all().size());
     }
 
     @Test
@@ -344,7 +352,9 @@ public class FullAppIntegrationTest {
         FullAppIntegrationTest.<Void>await(cb -> transactions.update(nov, cb));
         Settlement s = payment(b, a, b, 300);
         s.setNote("Venmo");
+        signInAs(1);
         FullAppIntegrationTest.<Void>await(cb -> settlements.createSettlement(s, cb));
+        signInAs(0);
         HistoryFilter filter = new HistoryFilter();
         filter.setKeyword("IMAX");
         assertEquals(1, filtered(filter).size());
@@ -747,6 +757,11 @@ public class FullAppIntegrationTest {
      * ExpenseService only lets the signed-in user add an expense as its creator, so this signs in
      * as the expense's creator, creates it, then signs Alice back in for the rest of the test.
      */
+    private void signInAs(int index) throws Exception {
+        FullAppIntegrationTest.<User>await(
+                cb -> auth.login(users.get(index).getUscEmail(), PASSWORD, cb));
+    }
+
     private void createAsCreator(Expense e) throws Exception {
         User creator = null;
         for (User u : users) {

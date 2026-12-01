@@ -361,7 +361,7 @@ public class PartAAccountsGroupsTest {
         settlement.setGroupId(groupId);
         settlement.setPayerId(member.getUid());
         settlement.setRecipientId(owner.getUid());
-        settlement.setCreatorId(member.getUid());
+        settlement.setCreatorId(owner.getUid());
         settlement.setAmountCents(500);
         settlement.setNote("Venmo");
         PartAAccountsGroupsTest.<Void>await(cb -> new SettlementService().createSettlement(settlement, cb));

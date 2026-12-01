@@ -258,7 +258,7 @@ public class PartCBlackBoxTest {
         createExpense("Rent", 10000, Category.HOUSING, lastMonth() + "-15");
         Settlement paid = new Settlement();
         paid.setGroupId(group.getGroupId());
-        paid.setCreatorId(uid(1));
+        paid.setCreatorId(uid(0));
         paid.setPayerId(uid(1));
         paid.setRecipientId(uid(0));
         paid.setAmountCents(500);
