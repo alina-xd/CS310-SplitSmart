@@ -10,6 +10,7 @@ import android.os.Message;
 import android.os.Messenger;
 import android.os.Process;
 
+import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreSettings;
@@ -41,6 +42,9 @@ public final class RemoteUserService extends Service {
         if (message.what != RECORD_SETTLEMENT) return false;
 
         try {
+            if (FirebaseApp.getApps(this).isEmpty()) {
+                FirebaseApp.initializeApp(this);
+            }
             FirebaseAuth auth = FirebaseAuth.getInstance();
             auth.useEmulator("10.0.2.2", 9099);
             FirebaseFirestore firestore = FirebaseFirestore.getInstance();
