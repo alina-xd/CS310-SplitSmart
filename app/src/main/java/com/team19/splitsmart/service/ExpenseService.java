@@ -1,5 +1,7 @@
 package com.team19.splitsmart.service;
 
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.team19.splitsmart.data.model.Category;
 import com.team19.splitsmart.data.model.Expense;
 import com.team19.splitsmart.data.model.Group;
@@ -12,6 +14,7 @@ import com.team19.splitsmart.util.Callback;
 import com.team19.splitsmart.util.DateUtil;
 
 import java.util.Map;
+import java.util.function.Supplier;
 
 /** C7 Expense Service. Owners: Part B (create/edit/delete), Part C (previewShares). */
 public class ExpenseService {
@@ -19,9 +22,14 @@ public class ExpenseService {
     private final TransactionRepository txRepo;
     private final GroupRepository groupRepo;
     private final SettlementService settlementService;
+    /** The signed-in user's uid. null means "skip this check"; only local unit tests use that. */
+    private final Supplier<String> currentUserId;
 
     public ExpenseService() {
-        this(new TransactionRepository(), new GroupRepository(), new SettlementService());
+        this(new TransactionRepository(), new GroupRepository(), new SettlementService(), () -> {
+            FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
+            return u == null ? null : u.getUid();
+        });
     }
 
     public ExpenseService(TransactionRepository txRepo, SettlementService settlementService) {
@@ -30,9 +38,15 @@ public class ExpenseService {
 
     public ExpenseService(TransactionRepository txRepo, GroupRepository groupRepo,
                           SettlementService settlementService) {
+        this(txRepo, groupRepo, settlementService, null);
+    }
+
+    public ExpenseService(TransactionRepository txRepo, GroupRepository groupRepo,
+                          SettlementService settlementService, Supplier<String> currentUserId) {
         this.txRepo = txRepo;
         this.groupRepo = groupRepo;
         this.settlementService = settlementService;
+        this.currentUserId = currentUserId;
     }
 
     /**
@@ -50,6 +64,14 @@ public class ExpenseService {
         if (expense.getId() != null) {
             callback.onFailure(new ValidationException("permission", "Use Edit to change an existing expense"));
             return;
+        }
+        if (currentUserId != null) {
+            String uid = currentUserId.get();
+            if (uid == null || !uid.equals(expense.getCreatorId())) {
+                callback.onFailure(new ValidationException("permission",
+                        "Sign in as the expense creator to add an expense"));
+                return;
+            }
         }
         withGroup(expense.getGroupId(), callback, group -> {
             try {
