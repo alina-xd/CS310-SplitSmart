@@ -7,24 +7,30 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.firebase.firestore.ListenerRegistration;
 import com.team19.splitsmart.R;
 import com.team19.splitsmart.data.model.Reminder;
 import com.team19.splitsmart.service.AuthService;
+import com.team19.splitsmart.service.ReminderService;
 import com.team19.splitsmart.ui.EdgeToEdgeUtil;
+import com.team19.splitsmart.util.Callback;
 import com.team19.splitsmart.util.MoneyUtil;
 
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-/** Payment reminders the signed-in user has received. Shows sample data for now. */
+/** Payment reminders the signed-in user has received, kept up to date while the screen is open. */
 public class RemindersActivity extends AppCompatActivity {
+    private final ReminderService reminderService = new ReminderService();
+    private ListenerRegistration registration;
+    private int generation;
     private String userId;
     private TextView status;
     private LinearLayout rows;
@@ -50,8 +56,23 @@ public class RemindersActivity extends AppCompatActivity {
             status.setText("Sign in first");
             return;
         }
-        // TODO(reminders): replace sample data with ReminderService.listen
-        show(sampleReminders());
+        final int request = ++generation;
+        registration =
+                reminderService.listen(
+                        userId,
+                        reminders -> {
+                            if (request == generation) show(reminders);
+                        });
+    }
+
+    @Override
+    protected void onStop() {
+        generation++;
+        if (registration != null) {
+            registration.remove();
+            registration = null;
+        }
+        super.onStop();
     }
 
     private void show(List<Reminder> reminders) {
@@ -85,30 +106,32 @@ public class RemindersActivity extends AppCompatActivity {
             toggle.setText(read ? "Mark as unread" : "Mark as read");
             toggle.setContentDescription(
                     "Mark reminder from " + sender + " as " + (read ? "unread" : "read"));
-            toggle.setOnClickListener(v -> { }); // no-op until reminders are connected
+            toggle.setOnClickListener(
+                    v -> {
+                        toggle.setEnabled(false);
+                        reminderService.setRead(
+                                reminder.getId(),
+                                userId,
+                                !read,
+                                new Callback<Void>() {
+                                    @Override
+                                    public void onSuccess(Void unused) {
+                                        // The listener redraws the list with the new state.
+                                    }
+
+                                    @Override
+                                    public void onFailure(Exception e) {
+                                        toggle.setEnabled(true);
+                                        Toast.makeText(
+                                                        RemindersActivity.this,
+                                                        e.getMessage(),
+                                                        Toast.LENGTH_LONG)
+                                                .show();
+                                    }
+                                });
+                    });
 
             rows.addView(row);
         }
-    }
-
-    /** One unread reminder from Alice and one read reminder from Bob. */
-    private static List<Reminder> sampleReminders() {
-        long now = System.currentTimeMillis();
-        List<Reminder> list = new ArrayList<>();
-        list.add(sample("sample-1", "Alice", 1500, "Trip", now, false));
-        list.add(sample("sample-2", "Bob", 333, "Dinner club", now - 3L * 24 * 60 * 60 * 1000, true));
-        return list;
-    }
-
-    private static Reminder sample(
-            String id, String sender, long cents, String group, long createdAt, boolean read) {
-        Reminder reminder = new Reminder();
-        reminder.setId(id);
-        reminder.setSenderName(sender);
-        reminder.setAmountCents(cents);
-        reminder.setGroupName(group);
-        reminder.setCreatedAt(createdAt);
-        reminder.setRead(read);
-        return reminder;
     }
 }
