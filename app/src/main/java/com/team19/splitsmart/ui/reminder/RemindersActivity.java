@@ -12,6 +12,7 @@ import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.android.material.color.MaterialColors;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.team19.splitsmart.R;
 import com.team19.splitsmart.data.model.Reminder;
@@ -78,7 +79,8 @@ public class RemindersActivity extends AppCompatActivity {
     private void show(List<Reminder> reminders) {
         rows.removeAllViews();
         if (reminders.isEmpty()) {
-            status.setText("No reminders yet");
+            status.setText(
+                    "No reminders yet. When a group member reminds you about a payment, it shows up here.");
             status.setVisibility(View.VISIBLE);
             return;
         }
@@ -99,8 +101,14 @@ public class RemindersActivity extends AppCompatActivity {
                     .setText("Group: " + reminder.getGroupName());
             ((TextView) row.findViewById(R.id.textReminderDate))
                     .setText("Sent " + dateFormat.format(new Date(reminder.getCreatedAt())));
-            ((TextView) row.findViewById(R.id.textReminderState))
-                    .setText(read ? "Read" : "Unread");
+            TextView state = row.findViewById(R.id.textReminderState);
+            state.setText(read ? "Read" : "Unread");
+            state.setTextColor(
+                    MaterialColors.getColor(
+                            state,
+                            read
+                                    ? android.R.attr.textColorSecondary
+                                    : androidx.appcompat.R.attr.colorPrimary));
 
             Button toggle = row.findViewById(R.id.buttonToggleRead);
             toggle.setText(read ? "Mark as unread" : "Mark as read");

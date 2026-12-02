@@ -6,7 +6,7 @@
     <TextView android:id="@+id/textReminderAmount" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="You owe $15.00" />
     <TextView android:id="@+id/textReminderGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Group: Trip" />
     <TextView android:id="@+id/textReminderDate" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Sent 2026-12-01" />
-    <TextView android:id="@+id/textReminderState" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Unread" />
+    <TextView android:id="@+id/textReminderState" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Unread" android:textColor="?attr/colorPrimary" />
     <Button android:id="@+id/buttonToggleRead" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Mark as read" />
     <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="12dp" android:background="?android:attr/listDivider" />
 </LinearLayout>
