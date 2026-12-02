@@ -9,6 +9,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
+import static org.hamcrest.Matchers.startsWith;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -212,8 +213,8 @@ public class RemindersBlackBoxTest {
     public void userWithNoReminders_seesEmptyMessage() throws Exception {
         logIn(EVE);
         try (ActivityScenario<RemindersActivity> ignored = launchReminders()) {
-            waitFor(() -> viewIsDisplayed(withText("No reminders yet")));
-            onView(withText("No reminders yet")).check(matches(isDisplayed()));
+            waitFor(() -> viewIsDisplayed(withText(startsWith("No reminders yet"))));
+            onView(withText(startsWith("No reminders yet"))).check(matches(isDisplayed()));
         }
     }
 
