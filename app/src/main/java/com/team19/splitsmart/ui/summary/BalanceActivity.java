@@ -2,8 +2,10 @@ package com.team19.splitsmart.ui.summary;
 
 import android.os.Bundle;
 import android.view.View;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -11,6 +13,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.team19.splitsmart.R;
 import com.team19.splitsmart.data.model.Group;
+import com.team19.splitsmart.data.model.Reminder;
 import com.team19.splitsmart.data.model.User;
 import com.team19.splitsmart.service.*;
 import com.team19.splitsmart.ui.EdgeToEdgeUtil;
@@ -26,6 +29,7 @@ public class BalanceActivity extends AppCompatActivity {
     private final BalanceService balanceService = new BalanceService();
     private final GroupService groupService = new GroupService();
     private final HistoryService historyService = new HistoryService();
+    private final ReminderService reminderService = new ReminderService();
     private final Map<String, User> members = new LinkedHashMap<>();
     private String groupId, userId;
     private ListenerRegistration registration;
@@ -153,19 +157,68 @@ public class BalanceActivity extends AppCompatActivity {
         for (Map.Entry<String, User> entry : members.entrySet()) {
             if (entry.getKey().equals(userId)) continue;
             long amount = amounts.getOrDefault(entry.getKey(), 0L);
+            LinearLayout rowLayout = new LinearLayout(this);
+            rowLayout.setOrientation(LinearLayout.HORIZONTAL);
+            rowLayout.setGravity(android.view.Gravity.CENTER_VERTICAL);
             TextView row = new TextView(this);
             int pad = Math.round(12 * getResources().getDisplayMetrics().density);
             row.setPadding(0, pad, 0, pad);
             row.setTextAppearance(
                     com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
+            String name = entry.getValue().getName();
             row.setText(
                     getString(
                             amount > 0
                                     ? R.string.d_they_owe
                                     : amount < 0 ? R.string.d_you_owe : R.string.d_settled,
-                            entry.getValue().getName(),
+                            name,
                             MoneyUtil.format(Math.abs(amount))));
-            rows.addView(row);
+            row.setLayoutParams(
+                    new LinearLayout.LayoutParams(
+                            0,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            1f));
+            rowLayout.addView(row);
+            if (amount > 0) {
+                Button remindButton = new Button(this);
+                remindButton.setText("Remind");
+                remindButton.setContentDescription("Remind " + name);
+                remindButton.setOnClickListener(
+                        v -> {
+                            remindButton.setEnabled(false);
+                            final int reminderGeneration = generation;
+                            reminderService.sendReminder(
+                                    groupId,
+                                    userId,
+                                    entry.getKey(),
+                                    new Callback<Reminder>() {
+                                        @Override
+                                        public void onSuccess(Reminder reminder) {
+                                            if (reminderGeneration != generation) return;
+                                            Toast.makeText(
+                                                            BalanceActivity.this,
+                                                            "Reminder sent to " + name,
+                                                            Toast.LENGTH_SHORT)
+                                                    .show();
+                                            remindButton.setText("Sent");
+                                            remindButton.setEnabled(false);
+                                        }
+
+                                        @Override
+                                        public void onFailure(Exception e) {
+                                            if (reminderGeneration != generation) return;
+                                            remindButton.setEnabled(true);
+                                            Toast.makeText(
+                                                            BalanceActivity.this,
+                                                            e.getMessage(),
+                                                            Toast.LENGTH_SHORT)
+                                                    .show();
+                                        }
+                                    });
+                        });
+                rowLayout.addView(remindButton);
+            }
+            rows.addView(rowLayout);
         }
         if (rows.getChildCount() == 0) {
             status.setText(R.string.d_no_members);
