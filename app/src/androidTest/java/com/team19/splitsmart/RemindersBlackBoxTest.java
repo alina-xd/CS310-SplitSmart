@@ -41,7 +41,6 @@ import org.hamcrest.Matcher;
 import org.hamcrest.Matchers;
 import org.junit.After;
 import org.junit.Before;
-import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -69,8 +68,7 @@ public class RemindersBlackBoxTest {
     private final SettlementService settlements = new SettlementService();
     private Group group;
 
-    @BeforeClass
-    public static void registerUsers() throws Exception {
+    private static void registerUsers() throws Exception {
         assertEquals("Tests must use the local emulator, not the shared database",
                 "10.0.2.2:8080", FirebaseFirestore.getInstance().getFirestoreSettings().getHost());
         String suffix = UUID.randomUUID().toString().substring(0, 8);
@@ -84,6 +82,9 @@ public class RemindersBlackBoxTest {
 
     @Before
     public void setUp() throws Exception {
+        // Fresh accounts for every test, so reminders from earlier tests can't show up here.
+        users.clear();
+        registerUsers();
         logIn(ALICE);
         group = RemindersBlackBoxTest.<Group>await(cb -> groups.createGroup("Reminders test", "Black-box tests", uid(ALICE), cb));
         for (int i = BOB; i <= CAROL; i++) {

@@ -40,6 +40,8 @@ public final class RemoteUserService extends Service {
 
     private boolean handleMessage(Message message) {
         if (message.what != RECORD_SETTLEMENT) return false;
+        // Android recycles the Message once this method returns, so keep replyTo for the async callbacks.
+        Messenger replyTo = message.replyTo;
 
         try {
             if (FirebaseApp.getApps(this).isEmpty()) {
@@ -71,18 +73,18 @@ public final class RemoteUserService extends Service {
                                                 new Callback<Void>() {
                                                     @Override
                                                     public void onSuccess(Void unused) {
-                                                        sendResult(message.replyTo, null);
+                                                        sendResult(replyTo, null);
                                                     }
 
                                                     @Override
                                                     public void onFailure(Exception error) {
-                                                        sendResult(message.replyTo, error);
+                                                        sendResult(replyTo, error);
                                                     }
                                                 });
                             })
-                    .addOnFailureListener(error -> sendResult(message.replyTo, error));
+                    .addOnFailureListener(error -> sendResult(replyTo, error));
         } catch (RuntimeException error) {
-            sendResult(message.replyTo, error);
+            sendResult(replyTo, error);
         }
         return true;
     }

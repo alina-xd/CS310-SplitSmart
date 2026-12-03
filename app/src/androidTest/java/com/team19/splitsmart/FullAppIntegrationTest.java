@@ -572,30 +572,30 @@ public class FullAppIntegrationTest {
                 launch(ExpenseFormActivity.class, null)) {
             waitFor(() -> enabled(screen, R.id.buttonSave));
             onView(withId(R.id.editExpenseAmount)).perform(replaceText(""), closeSoftKeyboard());
-            onView(withId(R.id.buttonSave)).perform(scrollTo(), click());
+            onView(withId(R.id.buttonSave)).perform(nestedScrollTo(), click());
             waitFor(() -> hasError(screen, R.id.editExpenseAmount));
 
             onView(withId(R.id.editExpenseAmount))
                     .perform(replaceText("10.00"), closeSoftKeyboard());
-            onView(withId(R.id.buttonSave)).perform(scrollTo(), click());
+            onView(withId(R.id.buttonSave)).perform(nestedScrollTo(), click());
             waitFor(() -> hasError(screen, R.id.editExpenseTitle));
 
             onView(withId(R.id.editExpenseTitle))
                     .perform(replaceText("Split validation"), closeSoftKeyboard());
-            onView(withId(R.id.radioSplitExact)).perform(scrollTo(), click());
+            onView(withId(R.id.radioSplitExact)).perform(nestedScrollTo(), click());
             waitFor(
                     () ->
                             text(screen, R.id.textSplitStatus)
                                     .contains("Enter an amount for every participant"));
-            onView(withId(R.id.buttonSave)).perform(scrollTo(), click());
+            onView(withId(R.id.buttonSave)).perform(nestedScrollTo(), click());
             waitFor(() -> visible(screen, R.id.textSplitError));
 
-            onView(withId(R.id.radioSplitPercent)).perform(scrollTo(), click());
+            onView(withId(R.id.radioSplitPercent)).perform(nestedScrollTo(), click());
             waitFor(
                     () ->
                             text(screen, R.id.textSplitStatus)
                                     .contains("Enter a percentage for every participant"));
-            onView(withId(R.id.buttonSave)).perform(scrollTo(), click());
+            onView(withId(R.id.buttonSave)).perform(nestedScrollTo(), click());
             waitFor(() -> visible(screen, R.id.textSplitError));
         }
 
@@ -883,6 +883,36 @@ public class FullAppIntegrationTest {
     private long pair(String user, String other) throws Exception {
         return FullAppIntegrationTest.<Long>await(
                 cb -> balances.getPairBalance(group.getGroupId(), user, other, cb));
+    }
+
+    /** Espresso's scrollTo() can't bring a view into sight inside a NestedScrollView (the expense form). */
+    private static androidx.test.espresso.ViewAction nestedScrollTo() {
+        return new androidx.test.espresso.ViewAction() {
+            @Override
+            public org.hamcrest.Matcher<View> getConstraints() {
+                return isDescendantOfA(isAssignableFrom(androidx.core.widget.NestedScrollView.class));
+            }
+
+            @Override
+            public String getDescription() {
+                return "scroll the enclosing NestedScrollView to the view";
+            }
+
+            @Override
+            public void perform(androidx.test.espresso.UiController uiController, View view) {
+                View parent = (View) view.getParent();
+                while (!(parent instanceof androidx.core.widget.NestedScrollView)) {
+                    parent = (View) parent.getParent();
+                }
+                androidx.core.widget.NestedScrollView scroll =
+                        (androidx.core.widget.NestedScrollView) parent;
+                android.graphics.Rect rect = new android.graphics.Rect();
+                view.getDrawingRect(rect);
+                scroll.offsetDescendantRectToMyCoords(view, rect);
+                scroll.scrollTo(0, Math.max(0, rect.bottom - scroll.getHeight() + scroll.getPaddingBottom()));
+                uiController.loopMainThreadUntilIdle();
+            }
+        };
     }
 
     private <A extends android.app.Activity> ActivityScenario<A> launch(Class<A> type, String id) {
