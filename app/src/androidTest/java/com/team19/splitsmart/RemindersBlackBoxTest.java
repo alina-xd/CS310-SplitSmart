@@ -4,9 +4,11 @@ import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.hasChildCount;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import static org.hamcrest.Matchers.startsWith;
@@ -21,13 +23,18 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.QuerySnapshot;
+import com.google.firebase.firestore.WriteBatch;
 import com.team19.splitsmart.data.model.Category;
 import com.team19.splitsmart.data.model.Expense;
 import com.team19.splitsmart.data.model.Group;
 import com.team19.splitsmart.data.model.Settlement;
 import com.team19.splitsmart.data.model.SplitMethod;
 import com.team19.splitsmart.data.model.User;
+import com.team19.splitsmart.data.repository.FirestorePaths;
 import com.team19.splitsmart.service.AuthService;
 import com.team19.splitsmart.service.ExpenseService;
 import com.team19.splitsmart.service.GroupService;
@@ -112,8 +119,24 @@ public class RemindersBlackBoxTest {
     public void tearDown() throws Exception {
         if (group != null) {
             logIn(ALICE);
-            RemindersBlackBoxTest.<Void>await(cb -> groups.deleteGroup(group.getGroupId(), uid(ALICE), cb));
+            try {
+                deleteTestReminders();
+            } finally {
+                RemindersBlackBoxTest.<Void>await(cb -> groups.deleteGroup(group.getGroupId(), uid(ALICE), cb));
+            }
         }
+    }
+
+    private void deleteTestReminders() throws Exception {
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        QuerySnapshot reminders = Tasks.await(db.collection(FirestorePaths.REMINDERS)
+                .whereEqualTo("groupId", group.getGroupId()).get(), 25, TimeUnit.SECONDS);
+        if (reminders.isEmpty()) return;
+        WriteBatch batch = db.batch();
+        for (DocumentSnapshot reminder : reminders.getDocuments()) {
+            batch.delete(reminder.getReference());
+        }
+        Tasks.await(batch.commit(), 25, TimeUnit.SECONDS);
     }
 
     @Test
@@ -178,7 +201,7 @@ public class RemindersBlackBoxTest {
 
         logIn(CAROL);
         try (ActivityScenario<RemindersActivity> ignored = launchReminders()) {
-            waitFor(() -> viewIsDisplayed(withText("From Alice")));
+            waitFor(() -> viewIsDisplayed(Matchers.allOf(withId(R.id.reminderRows), hasChildCount(1))));
             onView(withText("From Alice")).check(matches(isDisplayed()));
         }
     }

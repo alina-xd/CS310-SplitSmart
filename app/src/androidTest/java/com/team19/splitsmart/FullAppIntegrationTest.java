@@ -14,6 +14,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
@@ -24,6 +25,7 @@ import android.os.SystemClock;
 import android.view.View;
 import android.widget.*;
 
+import androidx.core.widget.NestedScrollView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -571,31 +573,46 @@ public class FullAppIntegrationTest {
         try (ActivityScenario<ExpenseFormActivity> screen =
                 launch(ExpenseFormActivity.class, null)) {
             waitFor(() -> enabled(screen, R.id.buttonSave));
+            revealExpenseField(screen, R.id.editExpenseAmount);
             onView(withId(R.id.editExpenseAmount)).perform(replaceText(""), closeSoftKeyboard());
-            onView(withId(R.id.buttonSave)).perform(scrollTo(), click());
+            revealExpenseField(screen, R.id.buttonSave);
+            onView(withId(R.id.buttonSave)).perform(click());
             waitFor(() -> hasError(screen, R.id.editExpenseAmount));
 
+            revealExpenseField(screen, R.id.editExpenseAmount);
             onView(withId(R.id.editExpenseAmount))
                     .perform(replaceText("10.00"), closeSoftKeyboard());
-            onView(withId(R.id.buttonSave)).perform(scrollTo(), click());
+            revealExpenseField(screen, R.id.buttonSave);
+            onView(withId(R.id.buttonSave)).perform(click());
             waitFor(() -> hasError(screen, R.id.editExpenseTitle));
 
+            revealExpenseField(screen, R.id.editExpenseTitle);
             onView(withId(R.id.editExpenseTitle))
                     .perform(replaceText("Split validation"), closeSoftKeyboard());
-            onView(withId(R.id.radioSplitExact)).perform(scrollTo(), click());
+            revealExpenseField(screen, R.id.radioSplitExact);
+            onView(withId(R.id.radioSplitExact)).perform(click());
             waitFor(
                     () ->
                             text(screen, R.id.textSplitStatus)
                                     .contains("Enter an amount for every participant"));
-            onView(withId(R.id.buttonSave)).perform(scrollTo(), click());
+            revealExpenseField(screen, R.id.buttonSave);
+            onView(withId(R.id.buttonSave)).perform(click());
             waitFor(() -> visible(screen, R.id.textSplitError));
+        }
 
-            onView(withId(R.id.radioSplitPercent)).perform(scrollTo(), click());
-            waitFor(
-                    () ->
-                            text(screen, R.id.textSplitStatus)
-                                    .contains("Enter a percentage for every participant"));
-            onView(withId(R.id.buttonSave)).perform(scrollTo(), click());
+        try (ActivityScenario<ExpenseFormActivity> screen =
+                launch(ExpenseFormActivity.class, null)) {
+            waitFor(() -> enabled(screen, R.id.buttonSave));
+            onView(withId(R.id.editExpenseTitle))
+                    .perform(replaceText("Blank percentage"), closeSoftKeyboard());
+            onView(withId(R.id.editExpenseAmount))
+                    .perform(replaceText("10.00"), closeSoftKeyboard());
+            onView(withId(R.id.radioSplitPercent)).perform(scrollTo(), click())
+                    .check(matches(isChecked()));
+            assertThat(text(screen, R.id.textSplitStatus),
+                    containsString("Enter a percentage for every participant"));
+            revealExpenseField(screen, R.id.buttonSave);
+            onView(withId(R.id.buttonSave)).perform(click());
             waitFor(() -> visible(screen, R.id.textSplitError));
         }
 
@@ -757,6 +774,18 @@ public class FullAppIntegrationTest {
      * ExpenseService only lets the signed-in user add an expense as its creator, so this signs in
      * as the expense's creator, creates it, then signs Alice back in for the rest of the test.
      */
+    private void revealExpenseField(ActivityScenario<ExpenseFormActivity> screen, int id) {
+        screen.onActivity(activity -> {
+            NestedScrollView scroll = activity.findViewById(R.id.main);
+            View field = activity.findViewById(id);
+            Rect bounds = new Rect();
+            field.getDrawingRect(bounds);
+            scroll.offsetDescendantRectToMyCoords(field, bounds);
+            scroll.scrollTo(0, Math.max(0, bounds.centerY() - scroll.getHeight() / 2));
+        });
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+    }
+
     private void signInAs(int index) throws Exception {
         FullAppIntegrationTest.<User>await(
                 cb -> auth.login(users.get(index).getUscEmail(), PASSWORD, cb));

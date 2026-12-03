@@ -41,6 +41,9 @@ public final class RemoteUserService extends Service {
     private boolean handleMessage(Message message) {
         if (message.what != RECORD_SETTLEMENT) return false;
 
+        // The Handler recycles the message before the Firebase callbacks run.
+        Messenger replyTo = message.replyTo;
+
         try {
             if (FirebaseApp.getApps(this).isEmpty()) {
                 FirebaseApp.initializeApp(this);
@@ -71,18 +74,18 @@ public final class RemoteUserService extends Service {
                                                 new Callback<Void>() {
                                                     @Override
                                                     public void onSuccess(Void unused) {
-                                                        sendResult(message.replyTo, null);
+                                                        sendResult(replyTo, null);
                                                     }
 
                                                     @Override
                                                     public void onFailure(Exception error) {
-                                                        sendResult(message.replyTo, error);
+                                                        sendResult(replyTo, error);
                                                     }
                                                 });
                             })
-                    .addOnFailureListener(error -> sendResult(message.replyTo, error));
+                    .addOnFailureListener(error -> sendResult(replyTo, error));
         } catch (RuntimeException error) {
-            sendResult(message.replyTo, error);
+            sendResult(replyTo, error);
         }
         return true;
     }
